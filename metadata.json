@@ -1,0 +1,6 @@
+{
+  "name": "KampüsPusula - Üniversite Öğrenci Asistanı",
+  "description": "Üniversite öğrencileri için ders programı, devamsızlık takibi, not hesaplama ve yapay zeka destekli hedef puan analizi asistanı.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

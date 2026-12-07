@@ -1,0 +1,240 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'email', 'university', 'department',
+        'showWeekend', 'onboardingCompleted', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'displayName', 'email', 'university', 'department',
+        'showWeekend', 'onboardingCompleted', 'createdAt', 'updatedAt'
+      ]) &&
+      data.uid is string && data.uid == userId && data.uid == request.auth.uid && data.uid.size() <= 128 &&
+      data.displayName is string && data.displayName.size() <= 100 &&
+      data.email is string && data.email.size() <= 160 &&
+      data.university is string && data.university.size() <= 150 &&
+      data.department is string && data.department.size() <= 150 &&
+      data.showWeekend is bool &&
+      data.onboardingCompleted is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAssessmentList(list) {
+      return list is list &&
+        list.size() <= 15 &&
+        (list.size() == 0 || (
+          list[0] is map &&
+          list[0].keys().hasAll(['id', 'name', 'weight', 'score', 'type']) &&
+          list[0].keys().hasOnly(['id', 'name', 'weight', 'score', 'type']) &&
+          list[0].id is string && list[0].id.size() <= 64 &&
+          list[0].name is string && list[0].name.size() <= 60 &&
+          list[0].weight is number && list[0].weight >= 0 && list[0].weight <= 100 &&
+          (list[0].score == null || (list[0].score is number && list[0].score >= 0 && list[0].score <= 100)) &&
+          list[0].type is string && list[0].type.size() <= 40
+        ));
+    }
+
+    function isValidCourse(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'code', 'name', 'credits', 'isRetake',
+        'absenceLimit', 'absenceUnit', 'note', 'color', 'assessments',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'code', 'name', 'credits', 'isRetake',
+        'absenceLimit', 'absenceUnit', 'note', 'color', 'assessments',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+      data.code is string && data.code.size() >= 1 && data.code.size() <= 24 &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+      data.credits is number && data.credits >= 0 && data.credits <= 30 &&
+      data.isRetake is bool &&
+      data.absenceLimit is number && data.absenceLimit >= 0 && data.absenceLimit <= 200 &&
+      data.absenceUnit in ['saat', 'gun', 'hafta'] &&
+      data.note is string && data.note.size() <= 500 &&
+      data.color is string && data.color.size() == 7 && data.color.matches('^#[0-9A-Fa-f]{6}$') &&
+      isValidAssessmentList(data.assessments) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAbsenceLog(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'courseId', 'date', 'amount', 'note', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'courseId', 'date', 'amount', 'note', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+      isValidId(data.courseId) &&
+      data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.amount is number && data.amount > 0 && data.amount <= 24 &&
+      data.note is string && data.note.size() <= 240 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidScheduleSlot(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'courseId', 'dayOfWeek', 'startHour', 'durationHours', 'classroom', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'courseId', 'dayOfWeek', 'startHour', 'durationHours', 'classroom', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+      isValidId(data.courseId) &&
+      data.dayOfWeek is int && data.dayOfWeek >= 1 && data.dayOfWeek <= 7 &&
+      data.startHour is string && data.startHour.size() == 5 && data.startHour.matches('^\\d{2}:\\d{2}$') &&
+      data.durationHours is int && data.durationHours >= 1 && data.durationHours <= 6 &&
+      data.classroom is string && data.classroom.size() <= 60 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      // PII isolated strictly to verified owner; no root collection listing
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['university', 'department', 'displayName', 'onboardingCompleted', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['showWeekend', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'university', 'department', 'showWeekend', 'onboardingCompleted', 'updatedAt'])
+        );
+
+      allow delete: if false;
+
+      // Courses subcollection
+      match /courses/{courseId} {
+        allow get: if isValidId(userId) && isValidId(courseId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) &&
+          isValidId(courseId) &&
+          isOwner(userId) &&
+          isValidCourse(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId) &&
+          isValidId(courseId) &&
+          isOwner(userId) &&
+          isValidCourse(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['code', 'name', 'credits', 'isRetake', 'absenceLimit', 'absenceUnit', 'note', 'color', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['color', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['assessments', 'updatedAt'])
+          );
+
+        allow delete: if isValidId(userId) && isValidId(courseId) && isOwner(userId);
+      }
+
+      // Absences subcollection
+      match /absences/{absenceId} {
+        allow get: if isValidId(userId) && isValidId(absenceId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) &&
+          isValidId(absenceId) &&
+          isOwner(userId) &&
+          isValidAbsenceLog(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          exists(/databases/$(database)/documents/users/$(userId)/courses/$(incoming().courseId));
+
+        allow update: if isValidId(userId) &&
+          isValidId(absenceId) &&
+          isOwner(userId) &&
+          isValidAbsenceLog(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['courseId', 'date', 'amount', 'note', 'updatedAt']) &&
+          exists(/databases/$(database)/documents/users/$(userId)/courses/$(incoming().courseId));
+
+        allow delete: if isValidId(userId) && isValidId(absenceId) && isOwner(userId);
+      }
+
+      // Schedule subcollection
+      match /schedule/{slotId} {
+        allow get: if isValidId(userId) && isValidId(slotId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) &&
+          isValidId(slotId) &&
+          isOwner(userId) &&
+          isValidScheduleSlot(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          exists(/databases/$(database)/documents/users/$(userId)/courses/$(incoming().courseId));
+
+        allow update: if isValidId(userId) &&
+          isValidId(slotId) &&
+          isOwner(userId) &&
+          isValidScheduleSlot(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['courseId', 'dayOfWeek', 'startHour', 'durationHours', 'classroom', 'updatedAt']) &&
+          exists(/databases/$(database)/documents/users/$(userId)/courses/$(incoming().courseId));
+
+        allow delete: if isValidId(userId) && isValidId(slotId) && isOwner(userId);
+      }
+    }
+  }
+}

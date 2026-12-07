@@ -1,0 +1,283 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated student profile, university/department metadata, and workspace preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Student full name.",
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Student email address (PII, strictly owner-readable).",
+          "maxLength": 160
+        },
+        "university": {
+          "type": "string",
+          "description": "Selected or custom university name.",
+          "maxLength": 150
+        },
+        "department": {
+          "type": "string",
+          "description": "Selected or custom academic department.",
+          "maxLength": 150
+        },
+        "showWeekend": {
+          "type": "boolean",
+          "description": "Whether Saturday and Sunday are displayed in the weekly schedule."
+        },
+        "onboardingCompleted": {
+          "type": "boolean",
+          "description": "Whether initial course setup onboarding is completed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "university",
+        "department",
+        "showWeekend",
+        "onboardingCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "A university course tracked by the student including absence limits, color coding, and grading criteria.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner student UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "description": "Course code (e.g. BIL101).",
+          "maxLength": 24
+        },
+        "name": {
+          "type": "string",
+          "description": "Course name.",
+          "maxLength": 120
+        },
+        "credits": {
+          "type": "number",
+          "description": "Course credits / ECTS."
+        },
+        "isRetake": {
+          "type": "boolean",
+          "description": "Indicates if the course is a retake (alttan ders)."
+        },
+        "absenceLimit": {
+          "type": "number",
+          "description": "Maximum allowed absences."
+        },
+        "absenceUnit": {
+          "type": "string",
+          "enum": ["saat", "gun", "hafta"],
+          "description": "Unit of absence tracking."
+        },
+        "note": {
+          "type": "string",
+          "description": "Short note about attendance rules or course details.",
+          "maxLength": 500
+        },
+        "color": {
+          "type": "string",
+          "description": "Hex color code for timetable and course tags.",
+          "maxLength": 7,
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "assessments": {
+          "type": "array",
+          "description": "Bounded list (max 15) of grading assessment items (name, weight, score, type)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "code",
+        "name",
+        "credits",
+        "isRetake",
+        "absenceLimit",
+        "absenceUnit",
+        "note",
+        "color",
+        "assessments",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AbsenceLog": {
+      "title": "AbsenceLog",
+      "description": "A recorded absence entry tied to a specific course and calendar date.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner student UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "courseId": {
+          "type": "string",
+          "description": "ID of the parent course document.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "description": "ISO calendar date YYYY-MM-DD.",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Number of hours/days/weeks missed."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional reason or note.",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "courseId",
+        "date",
+        "amount",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ScheduleSlot": {
+      "title": "ScheduleSlot",
+      "description": "Weekly timetable slot linking a course to a weekday and start hour.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner student UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "courseId": {
+          "type": "string",
+          "description": "ID of the assigned course.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dayOfWeek": {
+          "type": "integer",
+          "description": "Day of week (1 = Pazartesi .. 7 = Pazar)."
+        },
+        "startHour": {
+          "type": "string",
+          "description": "Start time HH:MM.",
+          "maxLength": 5,
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "durationHours": {
+          "type": "integer",
+          "description": "Duration in hours (1 to 6)."
+        },
+        "classroom": {
+          "type": "string",
+          "description": "Classroom or building label.",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "courseId",
+        "dayOfWeek",
+        "startHour",
+        "durationHours",
+        "classroom",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Student user profile and workspace preferences (PII isolated to owner)."
+    },
+    "/users/{userId}/courses/{courseId}": {
+      "schema": {
+        "$ref": "#/entities/Course"
+      },
+      "description": "Student courses with absence limits and assessment criteria."
+    },
+    "/users/{userId}/absences/{absenceId}": {
+      "schema": {
+        "$ref": "#/entities/AbsenceLog"
+      },
+      "description": "Calendar-linked absence logs referencing an existing course."
+    },
+    "/users/{userId}/schedule/{slotId}": {
+      "schema": {
+        "$ref": "#/entities/ScheduleSlot"
+      },
+      "description": "Weekly timetable slots referencing an existing course."
+    }
+  }
+}
